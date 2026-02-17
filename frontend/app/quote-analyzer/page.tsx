@@ -32,92 +32,39 @@ export default function QuoteAnalyzerPage() {
     };
 
     const handleAnalyzeQuote = async () => {
-        if (!quoteText.trim()) {
+        if (!uploadedFile && !quoteText.trim()) {
             alert("Please upload a quote or paste the text");
             return;
         }
 
         setLoading(true);
+
         try {
-            // Simulate API analysis
-            setTimeout(() => {
-                setAnalysis({
-                    overallScore: 7.2,
-                    riskLevel: "Medium",
-                    estimatedCost: 2500000,
-                    marketRate: 2200000,
-                    overpricing: 300000,
-                    overpricingPercentage: 13.6,
-                    alerts: [
-                        {
-                            type: "overpricing",
-                            severity: "high",
-                            title: "Possible Overpricing Detected",
-                            description:
-                                "Quote is 13.6% higher than market rate for similar projects",
-                        },
-                        {
-                            type: "missing",
-                            severity: "medium",
-                            title: "Missing Items",
-                            description:
-                                "Plumbing fixtures and internal finishing details are missing",
-                        },
-                        {
-                            type: "labor",
-                            severity: "medium",
-                            title: "High Labour Cost",
-                            description:
-                                "Labour charges seem 15% above standard market rate",
-                        },
-                    ],
-                    missingItems: [
-                        "Plumbing fixtures (taps, showers, pipes)",
-                        "Electrical fittings (switches, sockets, fixtures)",
-                        "Internal painting quality specification",
-                        "Flooring finishing details",
-                        "Door and window hardware",
-                        "Warranty period details",
-                    ],
-                    negotiationTips: [
-                        "Request itemized breakdown of labour costs",
-                        "Compare material costs with market suppliers",
-                        "Ask for warranty period of at least 1 year",
-                        "Negotiate for price reduction on bulk materials",
-                        "Request 10% advance payment with 90% on completion",
-                        "Include defect liability clause for 1 year",
-                        "Ask for payment schedule linked to milestones",
-                    ],
-                    suggestions: [
-                        {
-                            category: "Cost Reduction",
-                            items: [
-                                "Use OPC cement instead of PPC (save ~2%)",
-                                "Source locally available materials (save ~3-5%)",
-                                "Negotiate with multiple contractors for 5-10% reduction",
-                            ],
-                        },
-                        {
-                            category: "Quality Assurance",
-                            items: [
-                                "Insist on third-party quality inspections",
-                                "Get certifications for structural work",
-                                "Maintain site visit records",
-                            ],
-                        },
-                        {
-                            category: "Payment Terms",
-                            items: [
-                                "Break payment into 4-6 milestones",
-                                "Hold 5-10% as security deposit until final inspection",
-                                "Include penalty clause for delays",
-                            ],
-                        },
-                    ],
+            let response;
+
+            if (uploadedFile) {
+                const formData = new FormData();
+                formData.append("file", uploadedFile);
+
+                response = await fetch("http://127.0.0.1:8000/analyze-quote", {
+                    method: "POST",
+                    body: formData,
                 });
-            }, 1500);
+            } else {
+                const formData = new FormData();
+                formData.append("text", quoteText);
+
+                response = await fetch("http://127.0.0.1:8000/analyze-quote", {
+                    method: "POST",
+                    body: formData,
+                });
+            }
+
+            const data = await response.json();
+            setAnalysis(data);
         } catch (error) {
             console.error("Error analyzing quote:", error);
+            alert("Something went wrong");
         } finally {
             setLoading(false);
         }

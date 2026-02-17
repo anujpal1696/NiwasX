@@ -1,204 +1,222 @@
-'use client'
+"use client";
 
-import { useState, useRef, useEffect } from 'react'
-import Navbar from '@/components/navbar'
-import { Send, Mic, Bot, User, Sparkles } from 'lucide-react'
+import { useState, useRef, useEffect } from "react";
+import Navbar from "@/components/navbar";
+import ReactMarkdown from "react-markdown";
+
+import { Send, Mic } from "lucide-react";
+import SpeechRecognition, {
+    useSpeechRecognition,
+} from "react-speech-recognition";
 
 export default function BharatAIPage() {
-
-  const [messages, setMessages] = useState([
-    {
-      role: 'bot',
-      text: "👋 Namaste! I'm BharatAI — your personal AI Civil Engineer.\nAsk anything about construction costs, planning, Vastu, contractors, or materials in India.",
-    },
-  ])
-
-  const [input, setInput] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [listening, setListening] = useState(false)
-  const bottomRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isLoading])
-
-  // ================= SEND MESSAGE TO BACKEND =================
-  const send = async () => {
-    if (!input.trim()) return
-
-    const q = input.trim()
-
-    setMessages(prev => [...prev, { role: 'user', text: q }])
-    setInput('')
-    setIsLoading(true)
-
-    try {
-      const res = await fetch("http://127.0.0.1:8000/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+    const [messages, setMessages] = useState([
+        {
+            role: "bot",
+            text: "Namaste! I'm BharatAI — your civil engineering assistant.\nAsk me anything: construction costs, Vastu, contractors, materials in India.",
         },
-        body: JSON.stringify({ message: q }),
-      })
+    ]);
 
-      const data = await res.json()
+    const [input, setInput] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
+    const bottomRef = useRef<HTMLDivElement>(null);
 
-      setMessages(prev => [
-        ...prev,
-        { role: 'bot', text: data.reply }
-      ])
+    // 🔥 hydration-safe mount check
+    const [mounted, setMounted] = useState(false);
 
-    } catch (err) {
-      setMessages(prev => [
-        ...prev,
-        { role: 'bot', text: "⚠ Backend not running. Start FastAPI server." }
-      ])
-    }
+    // speech hook
+    const {
+        transcript,
+        listening: isListening,
+        resetTranscript,
+        browserSupportsSpeechRecognition,
+    } = useSpeechRecognition();
 
-    setIsLoading(false)
-  }
+    // mount effect
+    useEffect(() => {
+        setMounted(true);
+    }, []);
 
-  // ================= REAL VOICE INPUT =================
-  const voice = () => {
-    try {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition ||
-        (window as any).webkitSpeechRecognition
+    useEffect(() => {
+        if (transcript && !isListening) {
+            setInput(transcript.trim());
+        }
+    }, [transcript, isListening]);
 
-      if (!SpeechRecognition) {
-        alert("Voice not supported. Use Chrome browser.")
-        return
-      }
+    useEffect(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [messages, isLoading]);
 
-      const recognition = new SpeechRecognition()
-      recognition.lang = "en-IN"
-      recognition.continuous = false
-      recognition.interimResults = false
+    // ❗ AFTER all hooks
+    if (!mounted) return null;
 
-      setListening(true)
-      recognition.start()
+    const send = async () => {
+        if (!input.trim()) return;
+        const q = input.trim();
 
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript
-        setInput(transcript)
-        setListening(false)
-      }
+        setMessages((prev) => [...prev, { role: "user", text: q }]);
+        setInput("");
+        resetTranscript();
+        setIsLoading(true);
 
-      recognition.onerror = () => setListening(false)
-      recognition.onend = () => setListening(false)
+        try {
+            const projectContext = JSON.parse(
+                localStorage.getItem("projectContext") || "{}",
+            );
 
-    } catch {
-      setListening(false)
-    }
-  }
+            const res = await fetch("http://127.0.0.1:8000/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    message: q,
+                    context: projectContext,
+                }),
+            });
 
-  return (
-    <main className="min-h-screen bg-gradient-to-b from-black via-[#0a0a0f] to-black text-white">
-      <Navbar />
+            if (!res.ok) throw new Error("Backend error");
 
-      <div className="max-w-4xl mx-auto py-10 px-4 sm:px-6 lg:px-8">
+            const data = await res.json();
+            setMessages((prev) => [
+                ...prev,
+                { role: "bot", text: data.reply || "No reply received." },
+            ]);
+        } catch (err) {
+            console.error(err);
+            setMessages((prev) => [
+                ...prev,
+                {
+                    role: "bot",
+                    text: "Backend not responding. Start your FastAPI server.",
+                },
+            ]);
+        }
 
-        {/* Header */}
-        <div className="mb-10 text-center">
-          <div className="inline-flex items-center gap-3 mb-3">
-            <Sparkles className="text-blue-500 h-8 w-8" />
-            <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
-              Bharat<span className="text-blue-500">AI</span>
-            </h1>
-          </div>
-          <p className="text-lg text-gray-400 font-medium">
-            Intelligent Civil Engineering Assistant
-          </p>
-        </div>
+        setIsLoading(false);
+    };
 
-        {/* Chat Box */}
-        <div className="bg-black/40 backdrop-blur-xl border border-white/5 rounded-3xl shadow-2xl p-5 sm:p-7 h-[70vh] flex flex-col">
+    const toggleVoice = () => {
+        if (!browserSupportsSpeechRecognition) {
+            alert("Voice not supported in this browser. Best on Chrome.");
+            return;
+        }
+        if (isListening) {
+            SpeechRecognition.stopListening();
+        } else {
+            SpeechRecognition.startListening({
+                language: "en-IN",
+                continuous: false,
+                interimResults: false,
+            });
+        }
+    };
 
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto space-y-6 pr-2">
-            {messages.map((m:any, i)=>(
-              <div key={i} className={`flex items-start gap-4 ${m.role==='user'?'justify-end':'justify-start'}`}>
-                
-                {m.role==='bot' && (
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center">
-                    <Bot size={18}/>
-                  </div>
-                )}
-
-                <div className={`max-w-[80%] px-5 py-3.5 rounded-2xl ${
-                  m.role==='user'
-                  ? 'bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-br-none'
-                  : 'bg-[#111111]/90 border border-gray-800 text-gray-100 rounded-bl-none'
-                }`}>
-                  {m.text}
+    return (
+        <div className="min-h-screen bg-[#0a0a0a] text-gray-100 flex flex-col">
+            <Navbar />
+            <div className="flex-1 flex flex-col max-w-4xl mx-auto w-full px-4 py-6 md:py-12">
+                <div className="text-center mb-8">
+                    <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-white/90">
+                        BharatAI
+                    </h1>
+                    <p className="mt-1 text-sm text-gray-400">
+                        Civil Engineering • India-focused
+                    </p>
                 </div>
 
-                {m.role==='user' && (
-                  <div className="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center">
-                    <User size={18}/>
-                  </div>
-                )}
+                <div className="flex-1 overflow-y-auto space-y-6 md:space-y-8 pb-6">
+                    {messages.map((m: any, i) => (
+                        <div
+                            key={i}
+                            className={`flex flex-col ${
+                                m.role === "user" ? "items-end" : "items-start"
+                            }`}
+                        >
+                            <div
+                                className={`max-w-[85%] md:max-w-[70%] px-5 py-3.5 rounded-2xl text-base leading-relaxed ${
+                                    m.role === "user"
+                                        ? "bg-blue-600/90 text-white"
+                                        : "bg-[#1a1a1a] text-gray-100 border border-gray-800"
+                                }`}
+                            >
+                                <div className="prose prose-invert max-w-none">
+  <ReactMarkdown>
+    {m.text}
+  </ReactMarkdown>
+</div>
 
-              </div>
-            ))}
+                            </div>
+                        </div>
+                    ))}
 
-            {isLoading && (
-              <div className="flex items-center gap-3">
-                <Bot size={18}/>
-                <p className="text-gray-400 text-sm">AI thinking...</p>
-              </div>
-            )}
+                    {isLoading && (
+                        <div className="flex items-center gap-3 text-gray-400 text-sm">
+                            <div className="w-5 h-5 rounded-full bg-gray-700 animate-pulse" />
+                            Thinking...
+                        </div>
+                    )}
 
-            <div ref={bottomRef}/>
-          </div>
+                    <div ref={bottomRef} />
+                </div>
 
-          {/* Input */}
-          <div className="mt-6 flex items-center gap-3 bg-[#0d0d0d]/80 border border-gray-800 rounded-2xl p-2 pl-4">
-            <input
-              value={input}
-              onChange={(e)=>setInput(e.target.value)}
-              onKeyDown={(e)=> e.key==='Enter' && send()}
-              placeholder="Ask about cost, contractor, planning..."
-              className="flex-1 bg-transparent outline-none text-gray-100 py-3"
-            />
+                <div className="mt-4 sticky bottom-0 bg-[#0a0a0a] pt-4">
+                    <div className="flex items-center gap-3 bg-[#111111] border border-gray-800 rounded-full px-5 py-3">
+                        <input
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter" && !e.shiftKey) {
+                                    e.preventDefault();
+                                    send();
+                                }
+                            }}
+                            placeholder="Ask about costs, Vastu, contractors..."
+                            className="flex-1 bg-transparent outline-none text-base placeholder-gray-500"
+                        />
 
-            <button
-              onClick={voice}
-              className={`p-3 rounded-xl ${
-                listening ? 'bg-red-600 animate-pulse' : 'bg-gray-800'
-              }`}
-            >
-              <Mic size={20}/>
-            </button>
+                        <button
+                            onClick={toggleVoice}
+                            className={`p-2 rounded-full ${
+                                isListening
+                                    ? "bg-red-600/70"
+                                    : "hover:bg-gray-800"
+                            } transition-colors`}
+                            disabled={!browserSupportsSpeechRecognition}
+                        >
+                            <Mic size={20} />
+                        </button>
 
-            <button
-              onClick={send}
-              disabled={isLoading || !input.trim()}
-              className="p-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600"
-            >
-              <Send size={20}/>
-            </button>
-          </div>
+                        <button
+                            onClick={send}
+                            disabled={isLoading || !input.trim()}
+                            className="p-2 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                        >
+                            <Send size={20} />
+                        </button>
+                    </div>
+
+                    {!browserSupportsSpeechRecognition && (
+                        <p className="text-xs text-gray-500 mt-2 text-center">
+                            Voice not available — use Chrome for best experience
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            <div className="max-w-4xl mx-auto px-4 pb-6 flex flex-wrap gap-2 justify-center text-sm">
+                {[
+                    "1200 sqft house cost?",
+                    "How to save on materials?",
+                    "Vastu tips for north-facing plot?",
+                ].map((q, i) => (
+                    <button
+                        key={i}
+                        onClick={() => setInput(q)}
+                        className="px-4 py-1.5 rounded-full bg-gray-800/70 hover:bg-gray-700 text-gray-300 transition-colors text-xs"
+                    >
+                        {q}
+                    </button>
+                ))}
+            </div>
         </div>
-
-        {/* Suggestions */}
-        <div className="mt-8 flex flex-wrap gap-2 justify-center">
-          {[
-            "Cost for 1200 sqft house?",
-            "How to save money?",
-            "Contractor overcharging?",
-            "Budget for G+1 house?"
-          ].map((q,i)=>(
-            <button key={i}
-              onClick={()=>setInput(q)}
-              className="text-sm px-4 py-2 rounded-full border border-gray-700 bg-black/40"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-
-      </div>
-    </main>
-  )
+    );
 }
