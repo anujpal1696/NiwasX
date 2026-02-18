@@ -54,7 +54,8 @@ export default function QuoteAnalyzerPage() {
                 const formData = new FormData();
                 formData.append("text", quoteText);
 
-                response = await fetch("http://127.0.0.1:8000/analyze-quote", {
+
+                response = await fetch("https://niwas-backend.onrender.com/analyze-quote", {
                     method: "POST",
                     body: formData,
                 });
