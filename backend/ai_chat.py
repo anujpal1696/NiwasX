@@ -1,8 +1,11 @@
 import google.generativeai as genai
 import os
 
+
+genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+
+
 # 🔑 Replace with your Gemini key OR use environment variable
-genai.configure(api_key="AIzaSyD3TQpRgbARagdEPknVAWQ9qI_XY6oVs1o")
 
 model = genai.GenerativeModel("gemini-3-flash-preview")
 

@@ -2,9 +2,10 @@ import google.generativeai as genai
 import json
 from pydantic import BaseModel
 from typing import List
+import os
 
-# 🔑 your real key
-genai.configure(api_key="AIzaSyD3TQpRgbARagdEPknVAWQ9qI_XY6oVs1o")
+
+genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 
 model = genai.GenerativeModel("gemini-3-flash-preview")
  
